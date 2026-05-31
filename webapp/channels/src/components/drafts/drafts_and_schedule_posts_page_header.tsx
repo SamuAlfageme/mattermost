@@ -9,6 +9,7 @@ import Header from 'components/widgets/header';
 
 type Props = {
     children: ReactNode;
+    right?: ReactNode;
 }
 
 export default function DraftsAndSchedulePostsPageHeader(props: Props) {
@@ -32,6 +33,7 @@ export default function DraftsAndSchedulePostsPageHeader(props: Props) {
                         defaultMessage="Any messages you've started will show here"
                     />
                 }
+                right={props.right}
             />
             {props.children}
         </div>

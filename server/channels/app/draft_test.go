@@ -422,3 +422,56 @@ func TestDeleteDraft(t *testing.T) {
 		assert.NotNil(t, err)
 	})
 }
+
+func TestDeleteDraftsForUser(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := Setup(t).InitBasic(t)
+
+	th.Server.platform.SetConfigReadOnlyFF(false)
+	defer th.Server.platform.SetConfigReadOnlyFF(true)
+
+	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.AllowSyncedDrafts = true })
+
+	user := th.BasicUser
+	channel := th.BasicChannel
+	channel2 := th.CreateChannel(t, th.BasicTeam)
+	th.AddUserToChannel(t, user, channel2)
+
+	draft1 := &model.Draft{
+		CreateAt:  1,
+		UpdateAt:  1,
+		UserId:    user.Id,
+		ChannelId: channel.Id,
+		Message:   "draft1",
+	}
+	draft2 := &model.Draft{
+		CreateAt:  2,
+		UpdateAt:  2,
+		UserId:    user.Id,
+		ChannelId: channel2.Id,
+		RootId:    model.NewId(),
+		Message:   "draft2",
+	}
+
+	_, err := th.App.UpsertDraft(th.Context, draft1, "")
+	require.Nil(t, err)
+	_, err = th.App.UpsertDraft(th.Context, draft2, "")
+	require.Nil(t, err)
+
+	t.Run("delete all drafts", func(t *testing.T) {
+		err := th.App.DeleteDraftsForUser(th.Context, user.Id, th.BasicTeam.Id, "")
+		require.Nil(t, err)
+
+		drafts, getErr := th.App.GetDraftsForUser(th.Context, user.Id, th.BasicTeam.Id)
+		require.Nil(t, getErr)
+		assert.Len(t, drafts, 0)
+	})
+
+	t.Run("delete all drafts feature flag", func(t *testing.T) {
+		th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.AllowSyncedDrafts = false })
+		defer th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.AllowSyncedDrafts = true })
+
+		err := th.App.DeleteDraftsForUser(th.Context, user.Id, th.BasicTeam.Id, "")
+		assert.NotNil(t, err)
+	})
+}

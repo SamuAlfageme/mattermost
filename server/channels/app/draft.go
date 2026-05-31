@@ -188,3 +188,22 @@ func (a *App) DeleteDraft(rctx request.CTX, draft *model.Draft, connectionID str
 
 	return nil
 }
+
+func (a *App) DeleteDraftsForUser(rctx request.CTX, userID, teamID, connectionID string) *model.AppError {
+	if !*a.Config().ServiceSettings.AllowSyncedDrafts {
+		return model.NewAppError("DeleteDraftsForUser", "app.draft.feature_disabled", nil, "", http.StatusNotImplemented)
+	}
+
+	drafts, err := a.Srv().Store().Draft().GetDraftsForUser(userID, teamID)
+	if err != nil {
+		return model.NewAppError("DeleteDraftsForUser", "app.draft.get_drafts.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
+	}
+
+	for _, draft := range drafts {
+		if appErr := a.DeleteDraft(rctx, draft, connectionID); appErr != nil {
+			return appErr
+		}
+	}
+
+	return nil
+}

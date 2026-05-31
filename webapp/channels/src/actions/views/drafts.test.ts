@@ -12,7 +12,7 @@ import {StoragePrefixes} from 'utils/constants';
 
 import type {PostDraft} from 'types/store/draft';
 
-import {removeDraft, setGlobalDraftSource, updateDraft} from './drafts';
+import {removeAllDrafts, removeDraft, setGlobalDraftSource, updateDraft} from './drafts';
 
 jest.mock('mattermost-redux/client', () => {
     const original = jest.requireActual('mattermost-redux/client');
@@ -22,6 +22,7 @@ jest.mock('mattermost-redux/client', () => {
         Client4: {
             ...original.Client4,
             deleteDraft: jest.fn().mockResolvedValue([]),
+            deleteDrafts: jest.fn().mockResolvedValue([]),
             upsertDraft: jest.fn().mockResolvedValue([]),
         },
     };
@@ -120,6 +121,18 @@ describe('draft actions', () => {
                     },
                     timestamp: new Date(),
                 },
+                [`${StoragePrefixes.DRAFT}${channelId}`]: {
+                    value: {
+                        message: 'saved',
+                        fileInfos: [],
+                        uploadsInProgress: [],
+                        channelId,
+                        rootId: '',
+                        show: true,
+                        updateAt: 10,
+                    },
+                    timestamp: new Date(),
+                },
             },
         },
         websocket: {
@@ -131,6 +144,7 @@ describe('draft actions', () => {
     const key = StoragePrefixes.DRAFT + channelId;
     const upsertDraftSpy = jest.spyOn(Client4, 'upsertDraft');
     const deleteDraftSpy = jest.spyOn(Client4, 'deleteDraft');
+    const deleteDraftsSpy = jest.spyOn(Client4, 'deleteDrafts');
 
     beforeEach(() => {
         store = mockStore(initialState);
@@ -177,6 +191,12 @@ describe('draft actions', () => {
                 uploadsInProgress: [],
                 metadata: {},
             }));
+            testStore.dispatch(setGlobalItem(StoragePrefixes.COMMENT_DRAFT + rootId, {
+                message: '',
+                fileInfos: [],
+                uploadsInProgress: [],
+                metadata: {},
+            }));
 
             expect(store.getActions()).toEqual(testStore.getActions());
         });
@@ -184,6 +204,56 @@ describe('draft actions', () => {
         it('calls upsertDraft correctly', async () => {
             await store.dispatch(removeDraft(key, channelId));
             expect(deleteDraftSpy).toHaveBeenCalled();
+        });
+    });
+
+    describe('removeAllDrafts', () => {
+        it('calls setGlobalItem action for all drafts', async () => {
+            const bulkDraftState = {
+                ...initialState,
+                storage: {
+                    storage: {
+                        ...initialState.storage.storage,
+                        [`${StoragePrefixes.COMMENT_DRAFT}${rootId}`]: {
+                            value: {
+                                message: 'reply draft',
+                                fileInfos: [],
+                                uploadsInProgress: [],
+                                channelId,
+                                rootId,
+                                show: true,
+                                updateAt: 9,
+                            },
+                            timestamp: new Date(),
+                        },
+                    },
+                },
+            };
+            store = mockStore(bulkDraftState);
+
+            await store.dispatch(removeAllDrafts(teamId));
+
+            const testStore = mockStore(initialState);
+
+            testStore.dispatch(setGlobalItem(StoragePrefixes.DRAFT + channelId, {
+                message: '',
+                fileInfos: [],
+                uploadsInProgress: [],
+                metadata: {},
+            }));
+            testStore.dispatch(setGlobalItem(StoragePrefixes.COMMENT_DRAFT + rootId, {
+                message: '',
+                fileInfos: [],
+                uploadsInProgress: [],
+                metadata: {},
+            }));
+
+            expect(store.getActions()).toEqual(testStore.getActions());
+        });
+
+        it('calls deleteDrafts API', async () => {
+            await store.dispatch(removeAllDrafts(teamId));
+            expect(deleteDraftsSpy).toHaveBeenCalledWith(teamId, '');
         });
     });
 });

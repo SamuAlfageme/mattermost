@@ -28,6 +28,13 @@ type Draft = {
     timestamp: Date;
 }
 
+const EMPTY_DRAFT = {
+    message: '',
+    fileInfos: [],
+    uploadsInProgress: [],
+    metadata: {},
+};
+
 /**
  * Gets drafts stored on the server and reconciles them with any locally stored drafts.
  * @param teamId Only drafts for the given teamId will be fetched.
@@ -70,7 +77,7 @@ export function removeDraft(key: string, channelId: string, rootId = ''): Action
     return async (dispatch, getState) => {
         const state = getState();
 
-        dispatch(setGlobalItem(key, {message: '', fileInfos: [], uploadsInProgress: [], metadata: {}}));
+        dispatch(setGlobalItem(key, EMPTY_DRAFT));
 
         if (syncedDraftsAreAllowedAndEnabled(state)) {
             const connectionId = getConnectionId(getState());
@@ -83,6 +90,32 @@ export function removeDraft(key: string, channelId: string, rootId = ''): Action
                 };
             }
         }
+        return {data: true};
+    };
+}
+
+export function removeAllDrafts(teamId: string): ActionFuncAsync<boolean> {
+    // Include drafts from all channels in storage, including inactive channels.
+    const getLocalDrafts = makeGetDrafts(false);
+
+    return async (dispatch, getState) => {
+        const state = getState();
+        const drafts = getLocalDrafts(state);
+
+        dispatch(batchActions(drafts.map(({key}) => setGlobalItem(key, EMPTY_DRAFT))));
+
+        if (syncedDraftsAreAllowedAndEnabled(state)) {
+            const connectionId = getConnectionId(getState());
+            try {
+                await Client4.deleteDrafts(teamId, connectionId);
+            } catch (error) {
+                return {
+                    data: false,
+                    error,
+                };
+            }
+        }
+
         return {data: true};
     };
 }
