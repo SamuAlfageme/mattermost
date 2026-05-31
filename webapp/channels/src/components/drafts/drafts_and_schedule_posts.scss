@@ -7,6 +7,12 @@
         grid-area: header;
     }
 
+    &__deleteAllButton {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
     .channel-header__icon,
     .search__form {
         margin-top: 1px;

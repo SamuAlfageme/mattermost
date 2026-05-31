@@ -4728,6 +4728,18 @@ export default class Client4 {
         );
     };
 
+    deleteDrafts = (teamId: Team['id'], connectionId: string) => {
+        return this.doFetch<null>(
+            `${this.getUserRoute('me')}/teams/${teamId}/drafts`,
+            {
+                method: 'delete',
+                headers: {
+                    'Connection-Id': `${connectionId}`,
+                },
+            },
+        );
+    };
+
     deleteDraft = (channelId: Channel['id'], rootId = '', connectionId: string) => {
         let endpoint = `${this.getUserRoute('me')}/channels/${channelId}/drafts`;
         if (rootId !== '') {

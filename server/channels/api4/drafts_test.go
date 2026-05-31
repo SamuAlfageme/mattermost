@@ -209,3 +209,54 @@ func TestDeleteDraft(t *testing.T) {
 	assert.Equal(t, draft2.ChannelId, draftResp[0].ChannelId)
 	assert.Len(t, draftResp, 1)
 }
+
+func TestDeleteDrafts(t *testing.T) {
+	mainHelper.Parallel(t)
+
+	th := Setup(t).InitBasic(t)
+
+	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.AllowSyncedDrafts = true })
+
+	client := th.Client
+	channel1 := th.BasicChannel
+	channel2 := th.BasicChannel2
+	user := th.BasicUser
+	team := th.BasicTeam
+
+	draft1 := &model.Draft{
+		CreateAt:  1,
+		UserId:    user.Id,
+		ChannelId: channel1.Id,
+		Message:   "draft1",
+	}
+
+	draft2 := &model.Draft{
+		CreateAt:  2,
+		UserId:    user.Id,
+		ChannelId: channel2.Id,
+		Message:   "draft2",
+		RootId:    model.NewId(),
+	}
+
+	_, _, err := client.UpsertDraft(context.Background(), draft1)
+	require.NoError(t, err)
+
+	_, _, err = client.UpsertDraft(context.Background(), draft2)
+	require.NoError(t, err)
+
+	draftResp, _, err := client.GetDrafts(context.Background(), user.Id, team.Id)
+	require.NoError(t, err)
+	assert.Len(t, draftResp, 2)
+
+	_, err = client.DeleteDrafts(context.Background(), user.Id, team.Id)
+	require.NoError(t, err)
+
+	draftResp, _, err = client.GetDrafts(context.Background(), user.Id, team.Id)
+	require.NoError(t, err)
+	assert.Len(t, draftResp, 0)
+
+	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.AllowSyncedDrafts = false })
+	resp, err := client.DeleteDrafts(context.Background(), user.Id, team.Id)
+	require.Error(t, err)
+	CheckNotImplementedStatus(t, resp)
+}

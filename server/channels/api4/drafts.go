@@ -15,6 +15,7 @@ func (api *API) InitDrafts() {
 	api.BaseRoutes.Drafts.Handle("", api.APISessionRequired(upsertDraft)).Methods(http.MethodPost)
 
 	api.BaseRoutes.TeamForUser.Handle("/drafts", api.APISessionRequired(getDrafts)).Methods(http.MethodGet)
+	api.BaseRoutes.TeamForUser.Handle("/drafts", api.APISessionRequired(deleteDrafts)).Methods(http.MethodDelete)
 
 	api.BaseRoutes.ChannelForUser.Handle("/drafts/{thread_id:[A-Za-z0-9]+}", api.APISessionRequired(deleteDraft)).Methods(http.MethodDelete)
 	api.BaseRoutes.ChannelForUser.Handle("/drafts", api.APISessionRequired(deleteDraft)).Methods(http.MethodDelete)
@@ -136,6 +137,38 @@ func deleteDraft(c *Context, w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := c.App.DeleteDraft(c.AppContext, draft, connectionID); err != nil {
+		c.Err = err
+		return
+	}
+
+	ReturnStatusOK(w)
+}
+
+func deleteDrafts(c *Context, w http.ResponseWriter, r *http.Request) {
+	if c.Err != nil {
+		return
+	}
+
+	if !*c.App.Config().ServiceSettings.AllowSyncedDrafts {
+		c.Err = model.NewAppError("deleteDrafts", "api.drafts.disabled.app_error", nil, "", http.StatusNotImplemented)
+		return
+	}
+
+	hasPermission := false
+
+	if c.App.SessionHasPermissionToTeam(*c.AppContext.Session(), c.Params.TeamId, model.PermissionViewTeam) {
+		hasPermission = true
+	}
+
+	if !hasPermission {
+		c.SetPermissionError(model.PermissionViewTeam)
+		return
+	}
+
+	connectionID := r.Header.Get(model.ConnectionId)
+	userID := c.AppContext.Session().UserId
+
+	if err := c.App.DeleteDraftsForUser(c.AppContext, userID, c.Params.TeamId, connectionID); err != nil {
 		c.Err = err
 		return
 	}

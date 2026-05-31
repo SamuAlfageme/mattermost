@@ -5868,6 +5868,15 @@ func (c *Client4) DeleteDraft(ctx context.Context, userId, channelId, rootId str
 	return DecodeJSONFromResponse[*Draft](r)
 }
 
+func (c *Client4) DeleteDrafts(ctx context.Context, userId, teamId string) (*Response, error) {
+	r, err := c.doAPIDelete(ctx, c.userRoute(userId).Join(c.teamRoute(teamId), "drafts"))
+	if err != nil {
+		return BuildResponse(r), err
+	}
+	defer closeBody(r)
+	return BuildResponse(r), nil
+}
+
 // Commands Section
 
 // CreateCommand will create a new command if the user have the right permissions.
